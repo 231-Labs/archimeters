@@ -6,6 +6,7 @@ import { SealClient, DemType } from '@mysten/seal';
 import type { ClientWithCoreApi } from '@mysten/sui/client';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Transaction } from '@mysten/sui/transactions';
+import { normalizeSuiAddress, toHex } from '@mysten/sui/utils';
 import { SEAL_CONFIG, getSealKeyServers } from '@/config/seal';
 import { EUREKA_PACKAGE_ID } from '@/utils/transactions';
 
@@ -59,6 +60,16 @@ function getSealClient(network: 'testnet' | 'mainnet' = 'testnet'): SealClient {
   }
 
   return sealClients[network]!;
+}
+
+/**
+ * Build the Seal id for a new file: the minter's 32-byte address followed by a 16-byte random nonce,
+ * as lowercase hex without `0x`. `eureka::seal_approve` requires this prefix to match the customer of
+ * the PrintJob, so nobody can reuse the id in a sculpt of their own.
+ */
+export function createSealId(ownerAddress: string): string {
+  const nonce = crypto.getRandomValues(new Uint8Array(16));
+  return normalizeSuiAddress(ownerAddress).slice(2) + toHex(nonce);
 }
 
 /**
