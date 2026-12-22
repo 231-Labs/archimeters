@@ -1,10 +1,10 @@
 import { useState, useCallback } from 'react';
-import { useDAppKit } from '@mysten/dapp-kit-react';
+import { useCurrentAccount, useDAppKit } from '@mysten/dapp-kit-react';
 import { getExecutedTransactionDigest } from '@/lib/transaction-result';
 import * as THREE from 'three';
 import { mintSculpt } from '@/utils/transactions';
 import { convertParamsToChain } from '@/utils/parameterOffset';
-import { encryptModelFile, SEAL_CONFIG } from '@/utils/seal';
+import { createSealId, encryptModelFile, SEAL_CONFIG } from '@/utils/seal';
 import {
   isMintDebugStlDownloadEnabled,
   triggerMintDebugStlDownload,
@@ -95,6 +95,7 @@ export const useSculptMint = ({
   const [steps, setSteps] = useState<MintStep[]>(() => createInitialSteps(generateStl));
   const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
   const dAppKit = useDAppKit();
+  const ownerAddress = useCurrentAccount()?.address;
   const { selectedKiosk, kiosks } = useKiosk();
   // const suiClient = useSuiClient();
 
@@ -133,6 +134,12 @@ export const useSculptMint = ({
     try {
       if (!alias.trim()) {
         setMintError('Name your model');
+        setMintStatus('error');
+        return;
+      }
+
+      if (!ownerAddress) {
+        setMintError('Connect your wallet');
         setMintStatus('error');
         return;
       }
@@ -213,16 +220,10 @@ export const useSculptMint = ({
           console.log('🔐 Encrypting STL with Seal...');
         
         try {
-            // Generate unique resource ID for this sculpt
-            // Seal requires a valid hex string (without 0x prefix)
-            // Use atelier ID (without 0x) + timestamp in hex
-            const timestamp = Date.now().toString(16).padStart(16, '0'); // Convert to hex
-            const atelierId = atelier.id.replace(/^0x/, '');
-            const uniqueResourceId = `${atelierId}${timestamp}`;
+            const uniqueResourceId = createSealId(ownerAddress);
             
             console.log('🔐 Generated Seal resource ID:', {
               atelierId: atelier.id,
-              timestamp,
               uniqueResourceId: `0x${uniqueResourceId}`,
               note: 'This ID will be stored in sculpt.seal_resource_id'
             });
@@ -380,7 +381,7 @@ export const useSculptMint = ({
         }))
       })));
     }
-  }, [atelier, sceneRefs, exportScene, uploadToWalrus, exportFormat, generateStl, parameters, previewParams, dAppKit, selectedKiosk, kiosks, updateStepStatus]);
+  }, [atelier, ownerAddress, sceneRefs, exportScene, uploadToWalrus, exportFormat, generateStl, parameters, previewParams, dAppKit, selectedKiosk, kiosks, updateStepStatus]);
 
   const resetMintStatus = () => {
     setMintStatus('idle');
