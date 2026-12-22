@@ -63,3 +63,7 @@ docs/
 contract/build/
 contract/node_modules/
 
+
+# Local wallets and keys: never commit
+.walrus-publisher-wallets/
+*.keystore
